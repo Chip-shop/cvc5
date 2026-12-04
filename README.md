@@ -1,3 +1,8 @@
+> **About this fork.** Chip-shop maintains the `crisp` branch as a heavily
+> customized fork for the Crisp verification toolchain. For the official
+> upstream project, use [`cvc5/cvc5`](https://github.com/cvc5/cvc5). The `main`
+> branch tracks upstream.
+
 [![License: BSD](
     https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](
         https://opensource.org/licenses/BSD-3-Clause)
