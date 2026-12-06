@@ -1,0 +1,42 @@
+; COMMAND-LINE: --tlimit=5000
+; EXPECT: success
+; EXPECT: success
+; EXPECT: success
+; EXPECT: success
+; The payload of (Constant D0) is a user sort, not a non-terminal of the
+; grammar. Checking that the grammar derives finite terms must not recurse
+; into the 2^29 paths through the shared codatatypes below.
+(set-option :print-success true)
+(set-logic ALL)
+(declare-codatatypes ((D0 0) (D1 0) (D2 0) (D3 0) (D4 0) (D5 0) (D6 0) (D7 0) (D8 0) (D9 0) (D10 0) (D11 0) (D12 0) (D13 0) (D14 0) (D15 0) (D16 0) (D17 0) (D18 0) (D19 0) (D20 0) (D21 0) (D22 0) (D23 0) (D24 0) (D25 0) (D26 0) (D27 0) (D28 0) (D29 0)) (
+  ((mkD0 (left0 D1) (right0 D1)))
+  ((mkD1 (left1 D2) (right1 D2)))
+  ((mkD2 (left2 D3) (right2 D3)))
+  ((mkD3 (left3 D4) (right3 D4)))
+  ((mkD4 (left4 D5) (right4 D5)))
+  ((mkD5 (left5 D6) (right5 D6)))
+  ((mkD6 (left6 D7) (right6 D7)))
+  ((mkD7 (left7 D8) (right7 D8)))
+  ((mkD8 (left8 D9) (right8 D9)))
+  ((mkD9 (left9 D10) (right9 D10)))
+  ((mkD10 (left10 D11) (right10 D11)))
+  ((mkD11 (left11 D12) (right11 D12)))
+  ((mkD12 (left12 D13) (right12 D13)))
+  ((mkD13 (left13 D14) (right13 D14)))
+  ((mkD14 (left14 D15) (right14 D15)))
+  ((mkD15 (left15 D16) (right15 D16)))
+  ((mkD16 (left16 D17) (right16 D17)))
+  ((mkD17 (left17 D18) (right17 D18)))
+  ((mkD18 (left18 D19) (right18 D19)))
+  ((mkD19 (left19 D20) (right19 D20)))
+  ((mkD20 (left20 D21) (right20 D21)))
+  ((mkD21 (left21 D22) (right21 D22)))
+  ((mkD22 (left22 D23) (right22 D23)))
+  ((mkD23 (left23 D24) (right23 D24)))
+  ((mkD24 (left24 D25) (right24 D25)))
+  ((mkD25 (left25 D26) (right25 D26)))
+  ((mkD26 (left26 D27) (right26 D27)))
+  ((mkD27 (left27 D28) (right27 D28)))
+  ((mkD28 (left28 D29) (right28 D29)))
+  ((last))))
+(synth-fun f ((x D0)) D0 ((Start D0)) ((Start D0 (x (Constant D0)))))

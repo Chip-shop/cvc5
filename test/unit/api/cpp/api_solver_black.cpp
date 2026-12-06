@@ -2125,6 +2125,61 @@ TEST_F(TestApiBlackSolver, synthFun)
   ASSERT_THROW(slv.synthFun("f1", {x}, tm.getBooleanSort()), CVC5ApiException);
 }
 
+TEST_F(TestApiBlackSolver, synthFunNotWellFounded)
+{
+  // Each case uses a fresh solver, since a solver need not be usable after it
+  // throws a CVC5ApiException.
+  Term x = d_tm.mkVar(d_bool, "x");
+
+  // Start derives no finite term: its only rule is recursive.
+  {
+    Solver slv(d_tm);
+    slv.setOption("sygus", "true");
+    Term start = d_tm.mkVar(d_bool, "Start");
+    Grammar g = d_tm.mkGrammar({x}, {start});
+    g.addRule(start, d_tm.mkTerm(Kind::NOT, {start}));
+    ASSERT_THROW(slv.synthFun("f", {x}, d_bool, g), CVC5ApiException);
+  }
+
+  // Start derives terms, but it reaches N, which derives none.
+  {
+    Solver slv(d_tm);
+    slv.setOption("sygus", "true");
+    Term start = d_tm.mkVar(d_bool, "Start");
+    Term nt = d_tm.mkVar(d_bool, "N");
+    Grammar g = d_tm.mkGrammar({x}, {start, nt});
+    g.addRules(start, {x, d_tm.mkTerm(Kind::AND, {start, nt})});
+    g.addRule(nt, d_tm.mkTerm(Kind::NOT, {nt}));
+    ASSERT_THROW(slv.synthFun("f", {x}, d_bool, g), CVC5ApiException);
+  }
+
+  // A non-terminal that derives no term is allowed if Start does not reach it.
+  {
+    Solver slv(d_tm);
+    slv.setOption("sygus", "true");
+    Term start = d_tm.mkVar(d_bool, "Start");
+    Term nt = d_tm.mkVar(d_bool, "N");
+    Grammar g = d_tm.mkGrammar({x}, {start, nt});
+    g.addRule(start, x);
+    g.addRule(nt, d_tm.mkTerm(Kind::NOT, {nt}));
+    ASSERT_NO_THROW(slv.synthFun("f", {x}, d_bool, g));
+  }
+
+  // Non-terminals that are shared along several paths, all deriving terms.
+  {
+    Solver slv(d_tm);
+    slv.setOption("sygus", "true");
+    Term start = d_tm.mkVar(d_bool, "Start");
+    Term n1 = d_tm.mkVar(d_bool, "N1");
+    Term n2 = d_tm.mkVar(d_bool, "N2");
+    Grammar g = d_tm.mkGrammar({x}, {start, n1, n2});
+    g.addRule(start, d_tm.mkTerm(Kind::AND, {n1, n1}));
+    g.addRule(n1, d_tm.mkTerm(Kind::OR, {n2, n2}));
+    g.addRule(n2, x);
+    ASSERT_NO_THROW(slv.synthFun("f", {x}, d_bool, g));
+  }
+}
+
 TEST_F(TestApiBlackSolver, addSygusConstraint)
 {
   d_solver->setOption("sygus", "true");

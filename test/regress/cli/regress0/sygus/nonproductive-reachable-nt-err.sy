@@ -1,0 +1,12 @@
+; DISABLE-TESTER: dump
+; REQUIRES: no-competition
+; EXPECT-ERROR: (error "ERROR: non-terminal N in grammar of f does not derive any finite term (the grammar is not well-founded)")
+; EXIT: 1
+; Start derives terms, but it reaches N, which derives none.
+(set-logic LIA)
+(synth-fun f ((x Int)) Int
+  ((Start Int) (N Int))
+  ((Start Int (x (+ Start N)))
+   (N Int ((+ N 1)))))
+(constraint (= (f 1) 1))
+(check-synth)
