@@ -13,6 +13,9 @@
 #include "smt/sygus_solver.h"
 
 #include <sstream>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include "base/modal_exception.h"
 #include "expr/dtype.h"
@@ -633,11 +636,100 @@ bool SygusSolver::usingSygusSubsolver() const
   return options().base.incrementalSolving;
 }
 
+namespace {
+
+/**
+ * Return the first type in nts whose sygus datatype derives no finite term,
+ * or the null type if every one of them derives a term. The sygus datatypes
+ * that the constructors of nts take as arguments are expected to be in nts.
+ *
+ * A non-terminal is productive if one of its constructors takes only
+ * productive arguments. This computes the least fixed point of that rule with
+ * a worklist, which visits each constructor argument a constant number of
+ * times. Calling DType::isWellFounded on each type instead takes time
+ * exponential in the depth of grammars whose non-terminals share children.
+ *
+ * Only arguments that are non-terminals of the grammar are dependencies. Any
+ * other argument, such as the payload of a (Constant T) rule, is a leaf of the
+ * grammar. Its sort is not checked here: the API already rejects inductive
+ * datatypes that are not well-founded when they are declared, and recursing
+ * into a user sort could again take exponential time.
+ */
+TypeNode findNonProductiveNonTerminal(const std::vector<TypeNode>& nts)
+{
+  std::unordered_set<TypeNode> ntSet(nts.begin(), nts.end());
+  // For each constructor, the number of its arguments that are not yet known
+  // to be productive, and the non-terminal it belongs to.
+  std::vector<size_t> pending;
+  std::vector<TypeNode> owner;
+  // For each non-terminal, the constructors that take it as an argument, once
+  // per argument.
+  std::unordered_map<TypeNode, std::vector<size_t>> users;
+  std::unordered_set<TypeNode> productive;
+  std::vector<TypeNode> toVisit;
+  for (const TypeNode& nt : nts)
+  {
+    for (const std::shared_ptr<DTypeConstructor>& c :
+         nt.getDType().getConstructors())
+    {
+      std::vector<TypeNode> waitsOn;
+      for (size_t j = 0, nargs = c->getNumArgs(); j < nargs; ++j)
+      {
+        TypeNode tnc = c->getArgType(j);
+        if (ntSet.find(tnc) != ntSet.end())
+        {
+          waitsOn.push_back(tnc);
+        }
+      }
+      size_t cindex = pending.size();
+      pending.push_back(waitsOn.size());
+      owner.push_back(nt);
+      for (const TypeNode& ct : waitsOn)
+      {
+        users[ct].push_back(cindex);
+      }
+      if (waitsOn.empty() && productive.insert(nt).second)
+      {
+        toVisit.push_back(nt);
+      }
+    }
+  }
+  while (!toVisit.empty())
+  {
+    TypeNode nt = toVisit.back();
+    toVisit.pop_back();
+    auto it = users.find(nt);
+    if (it == users.end())
+    {
+      continue;
+    }
+    for (size_t cindex : it->second)
+    {
+      Assert(pending[cindex] > 0);
+      if (--pending[cindex] == 0 && productive.insert(owner[cindex]).second)
+      {
+        toVisit.push_back(owner[cindex]);
+      }
+    }
+  }
+  for (const TypeNode& nt : nts)
+  {
+    if (productive.find(nt) == productive.end())
+    {
+      return nt;
+    }
+  }
+  return TypeNode::null();
+}
+
+}  // namespace
+
 void SygusSolver::checkDefinitionsSygusDt(const Node& fn, TypeNode tn) const
 {
   std::unordered_set<TypeNode> processed;
   std::vector<TypeNode> toProcess;
   toProcess.push_back(tn);
+  processed.insert(tn);
   size_t index = 0;
   while (index < toProcess.size())
   {
@@ -678,6 +770,18 @@ void SygusSolver::checkDefinitionsSygusDt(const Node& fn, TypeNode tn) const
         }
       }
     }
+  }
+  // A reachable non-terminal that derives no finite term makes the grammar
+  // unusable, and enumerating the values of its datatype would not terminate.
+  TypeNode nonProductive = findNonProductiveNonTerminal(toProcess);
+  if (!nonProductive.isNull())
+  {
+    std::stringstream ss;
+    ss << "ERROR: non-terminal " << nonProductive.getDType().getName()
+       << " in grammar of " << fn
+       << " does not derive any finite term (the grammar is not "
+          "well-founded)";
+    throw LogicException(ss.str());
   }
 }
 

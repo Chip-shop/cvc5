@@ -20,6 +20,7 @@
 #include "expr/kind.h"
 #include "expr/type_node.h"
 #include "options/language.h"
+#include "smt/logic_exception.h"
 #include "test_smt.h"
 #include "theory/type_enumerator.h"
 #include "util/bitvector.h"
@@ -248,6 +249,21 @@ TEST_F(TestTheoryWhiteTypeEnumerator, dtypes_infinite)
           red,
           d_nodeManager->mkNode(Kind::APPLY_CONSTRUCTOR, cons, orange, nil)));
   ASSERT_FALSE(te.isFinished());
+}
+
+TEST_F(TestTheoryWhiteTypeEnumerator, dtypes_not_well_founded)
+{
+  // The only constructor is recursive, so the datatype has no finite values.
+  // Enumerating it must fail rather than recurse without bound.
+  DType stream("BoolStream");
+  std::shared_ptr<DTypeConstructor> cons =
+      std::make_shared<DTypeConstructor>("cons");
+  cons->addArg("head", d_nodeManager->booleanType());
+  cons->addArgSelf("tail");
+  stream.addConstructor(cons);
+  TypeNode streamType = d_nodeManager->mkDatatypeType(stream);
+  ASSERT_FALSE(streamType.getDType().isWellFounded());
+  ASSERT_THROW({ TypeEnumerator te(streamType); }, LogicException);
 }
 
 TEST_F(TestTheoryWhiteTypeEnumerator, arrays_infinite)
