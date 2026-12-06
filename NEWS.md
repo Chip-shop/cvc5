@@ -14,10 +14,6 @@ cvc5 1.5.0 prerelease
   satisfiability query results, allowing access to stale models and other
   query-dependent information. (#13077)
 
-- Fixes a bug where a SyGuS grammar with a reachable non-terminal that derives
-  no finite term led to unbounded recursion (a stack overflow when using the
-  library). Such grammars are now rejected with an error.
-
 - **Arithmetic**: Added a new extension of the arithmetic solver for solving
   liastar (LIA*) constraints. The new predicate `int.star-contains` denotes
   membership in a star set. The extension depends on Normaliz, which is
